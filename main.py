@@ -70,10 +70,14 @@ class DisBot(commands.Bot):
             await ctx.send("❌ 执行命令时发生错误。")
 
 
+# 机器人实例（必须在装饰器之前创建）
+bot = DisBot()
+
+
 # -------------------- 事件 --------------------
 
 
-@DisBot.event  # type: ignore[attr-defined]
+@bot.event
 async def on_message(message: discord.Message) -> None:
     """监听所有消息"""
     # 忽略机器人自己的消息
@@ -139,10 +143,6 @@ async def clear(ctx: commands.Context, amount: int = 5) -> None:
 async def clear_error(ctx: commands.Context, error: commands.CommandError) -> None:
     if isinstance(error, commands.MissingPermissions):
         await ctx.send("❌ 你没有管理消息的权限。")
-
-
-# 机器人实例
-bot = DisBot()
 
 
 def main() -> None:
