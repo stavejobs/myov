@@ -8,11 +8,14 @@ Python 3.15 + discord.py
 """
 
 import os
+import asyncio
 import logging
 
 from dotenv import load_dotenv
 import discord
 from discord.ext import commands
+import aiohttp
+from bs4 import BeautifulSoup
 
 # 加载环境变量
 load_dotenv()
@@ -143,6 +146,121 @@ async def clear(ctx: commands.Context, amount: int = 5) -> None:
 async def clear_error(ctx: commands.Context, error: commands.CommandError) -> None:
     if isinstance(error, commands.MissingPermissions):
         await ctx.send("❌ 你没有管理消息的权限。")
+
+
+# -------------------- GitHub 热榜命令 --------------------
+
+SUPPORTED_LANGUAGES = {"python", "typescript", "javascript"}
+
+
+@bot.command(name="github", help="查询 GitHub 本周开源仓库热榜（支持 python/typescript/javascript）")
+async def github_trending(ctx: commands.Context, language: str = None, limit: int = 10):
+    """查询 GitHub Trending 本周热榜
+
+    用法：!github <语言> [数量]
+    支持语言：python / typescript / javascript
+    数量范围：1-20，默认 10
+    """
+    if language is None:
+        await ctx.send(
+            "❌ 请指定语言，例如：`!github python 10`。\n"
+            "支持语言：python、typescript、javascript"
+        )
+        return
+
+    lang = language.strip().lower()
+    if lang not in SUPPORTED_LANGUAGES:
+        await ctx.send(
+            f"❌ 不支持的语言：{language}。\n"
+            "当前支持：python、typescript、javascript"
+        )
+        return
+
+    if limit < 1 or limit > 20:
+        await ctx.send("❌ 数量请在 1 到 20 之间。")
+        return
+
+    await ctx.defer()
+
+    url = f"https://github.com/trending/{lang}?since=weekly"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8,zh;q=0.7",
+    }
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, headers=headers, timeout=15) as resp:
+                if resp.status != 200:
+                    await ctx.send(f"❌ 无法获取 GitHub Trending 页面（状态码 {resp.status}）。")
+                    return
+                html = await resp.text()
+
+        soup = BeautifulSoup(html, "html.parser")
+        articles = soup.find_all("article", class_="Box-row")
+
+        if not articles:
+            await ctx.send("⚠️ 未找到热榜数据，GitHub 页面结构可能已更改。")
+            return
+
+        embed = discord.Embed(
+            title=f"🔥 GitHub {lang.title()} 本周开源热榜",
+            url=url,
+            description=f"共找到 {len(articles)} 个仓库，显示前 {min(limit, len(articles))} 名",
+            color=discord.Color.green(),
+        )
+
+        for i, article in enumerate(articles[:limit], 1):
+            # 仓库名与链接
+            h2 = article.find("h2")
+            if not h2:
+                continue
+            a = h2.find("a")
+            if not a:
+                continue
+            repo_name = a.get_text(strip=True).replace("\n", "").replace(" ", "")
+            repo_url = "https://github.com" + a.get("href", "")
+
+            # 描述
+            desc_p = article.find("p", class_=lambda c: c and "color-fg-muted" in c)
+            description = desc_p.get_text(strip=True) if desc_p else "无描述"
+
+            # 统计信息（星数、fork、语言）
+            stats_div = article.find("div", class_=lambda c: c and "f6" in c and "color-fg-muted" in c)
+            stars_text = ""
+            forks_text = ""
+            lang_text = ""
+
+            if stats_div:
+                star_link = stats_div.find("a", href=lambda h: h and "stargazers" in h)
+                if star_link:
+                    stars_text = star_link.get_text(strip=True)
+
+                fork_link = stats_div.find("a", href=lambda h: h and "network/members" in h)
+                if fork_link:
+                    forks_text = fork_link.get_text(strip=True)
+
+                lang_span = stats_div.find("span", itemprop="programmingLanguage")
+                if not lang_span:
+                    lang_span = stats_div.find("span", class_=lambda c: c and "programmingLanguage" in c)
+                if lang_span:
+                    lang_text = lang_span.get_text(strip=True)
+
+            field_value = f"⭐ {stars_text or '0'} | 🍴 {forks_text or '0'}\n{description}\n[查看仓库]({repo_url})"
+            if lang_text:
+                field_value = f"💻 {lang_text} | " + field_value
+
+            embed.add_field(name=f"{i}. {repo_name}", value=field_value, inline=False)
+
+        embed.set_footer(text="DisBot · GitHub Trending · since=weekly")
+        await ctx.send(embed=embed)
+
+    except asyncio.TimeoutError:
+        await ctx.send("⏳ 请求超时，请稍后再试。")
+    except Exception as e:
+        logger.error("GitHub Trending 查询出错：%s", e)
+        await ctx.send("❌ 查询 GitHub Trending 时发生错误。")
 
 
 def main() -> None:
