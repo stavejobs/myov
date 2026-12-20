@@ -1,18 +1,23 @@
----
-version: "2.1"
+version: "3.8"
+
 services:
-  openvpn-as:
-    image: openvpn/openvpn-as
-    container_name: openvpn-as
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    cap_add:
-      - NET_ADMIN
-      - MKNOD
-    ports:
-      - 943:943
-      - 443:443
-      - 1194:1194/udp
-    volumes:
-      - ~/openvpn:/openvpn
+  disbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: disbot
     restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DISCORD_TOKEN=${DISCORD_TOKEN}
+      - COMMAND_PREFIX=${COMMAND_PREFIX:-!}
+      - BOT_NAME=${BOT_NAME:-DisBot}
+    volumes:
+      - ./main.py:/app/main.py:ro
+    networks:
+      - disbot-net
+
+networks:
+  disbot-net:
+    driver: bridge
