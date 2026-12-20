@@ -77,6 +77,7 @@ docker compose up -d --build
 | `!hello` | 向机器人打招呼 | 所有人 |
 | `!info` | 显示机器人信息 | 所有人 |
 | `!clear [数量]` | 清除消息（默认 5 条） | 管理消息权限 |
+| `!github <语言> [数量]` | 查询 GitHub 本周开源仓库热榜 | 所有人 |
 
 ## 环境变量
 
@@ -85,6 +86,41 @@ docker compose up -d --build
 | `DISCORD_TOKEN` | Discord 机器人令牌（必填） | — |
 | `COMMAND_PREFIX` | 命令前缀 | `!` |
 | `BOT_NAME` | 机器人显示名称 | `DisBot` |
+
+## `!github` 命令说明
+
+查询 GitHub Trending 本周开源仓库热榜。
+
+### 用法
+
+```
+!github <语言> [数量]
+```
+
+### 参数
+
+| 参数 | 说明 | 示例 |
+|------|------|------|
+| `<语言>` | 编程语言，必填 | `python`、`typescript`、`javascript` |
+| `[数量]` | 显示条数（可选），范围 1~20，默认 10 | `5`、`10`、`20` |
+
+### 示例
+
+```text
+!github python        # 本周 Python 热榜前 10 名
+!github typescript 5  # 本周 TypeScript 热榜前 5 名
+!github javascript 20 # 本周 JavaScript 热榜前 20 名
+```
+
+### 支持的语言
+
+- `python`
+- `typescript`
+- `javascript`
+
+### 数据来源
+
+数据来自 [GitHub Trending](https://github.com/trending)，时间范围为 `since=weekly`（本周）。
 
 ## 许可证
 
