@@ -24,7 +24,7 @@ RUN useradd --create-user --shell /bin/bash botuser && chown -R botuser:botuser 
 USER botuser
 
 # 暴露端口（Discord Bot 不需要，但保留供扩展）
-EXPOSE 8080
+EXPOSE 8000
 
 # 启动机器人
 CMD ["python", "main.py"]
